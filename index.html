@@ -1015,4 +1015,161 @@
  window.addEventListener('resize',drawWires);
 })();
 </script>
+  
+<script>
+(function () {
+    const API = "https://rasool-raisi-sahm-api.raisirasool15.workers.dev";
+    const table = document.getElementById("watchTable");
+
+    if (!table) return;
+
+    const toolbar = document.querySelector("#watch .watch-toolbar");
+
+    const status = document.createElement("div");
+    status.id = "liveApiStatus";
+    status.style.cssText =
+        "color:#ffbd35;font-size:12px;padding:8px 4px;direction:rtl";
+
+    if (toolbar) toolbar.appendChild(status);
+
+    const number = new Intl.NumberFormat("fa-IR", {
+        maximumFractionDigits: 2
+    });
+
+    function fmt(value) {
+        const n = Number(value);
+        return Number.isFinite(n) && n !== 0
+            ? number.format(n)
+            : "—";
+    }
+
+    function esc(value) {
+        return String(value ?? "").replace(/[&<>"']/g, c => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[c]);
+    }
+
+    function buyerPower(client) {
+        if (!client) return null;
+
+        const buyCount = Number(client.buy_CountI);
+        const sellCount = Number(client.sell_CountI);
+        const buyVolume = Number(client.buy_I_Volume);
+        const sellVolume = Number(client.sell_I_Volume);
+
+        if (
+            buyCount <= 0 || sellCount <= 0 ||
+            buyVolume <= 0 || sellVolume <= 0
+        ) return null;
+
+        const buyPer = buyVolume / buyCount;
+        const sellPer = sellVolume / sellCount;
+
+        return sellPer > 0 ? buyPer / sellPer : null;
+    }
+
+    function render(data) {
+        if (!Array.isArray(data.symbols)) {
+            throw new Error("ساختار فهرست نمادها معتبر نیست.");
+        }
+
+        const rows = data.symbols.map(item => {
+            const m = item.market || {};
+            const c = item.clientType || null;
+
+            const name = m.lva || m.lvc || item.insCode;
+            const last = Number(m.pDrCotVal) || Number(m.pClosing) || 0;
+            const yesterday = Number(m.py) || 0;
+            const volume = Number(m.qTotTran5J) || 0;
+
+            let change = null;
+
+            if (last > 0 && yesterday > 0) {
+                change = ((last - yesterday) / yesterday) * 100;
+            }
+
+            const power = buyerPower(c);
+
+            let changeText = "—";
+            let changeClass = "";
+
+            if (change !== null) {
+                changeText =
+                    (change > 0 ? "▲ " : change < 0 ? "▼ " : "") +
+                    number.format(change) + "٪";
+
+                changeClass =
+                    change > 0 ? "up" : change < 0 ? "down" : "";
+            }
+
+            const powerText =
+                power === null ? "—" : number.format(power);
+
+            return `
+                <tr data-ins-code="${esc(item.insCode)}">
+                    <td>${esc(name)}</td>
+                    <td>${fmt(last)}</td>
+                    <td class="${changeClass}">${changeText}</td>
+                    <td>${fmt(volume)}</td>
+                    <td>${powerText}</td>
+                </tr>
+            `;
+        });
+
+        table.querySelector("tbody").innerHTML = rows.join("");
+
+        status.style.color = "#00d878";
+        status.textContent =
+            "اتصال موفق | تعداد نمادها: " +
+            number.format(data.totalSymbols) +
+            " | دارای اطلاعات حقیقی و حقوقی: " +
+            number.format(data.matchedSymbols);
+    }
+
+    async function loadMarket() {
+        status.textContent = "در حال دریافت اطلاعات بازار از API ...";
+
+        try {
+            const response = await fetch(API + "/tsetmc/market-all", {
+                method: "GET",
+                cache: "no-store"
+            });
+
+            if (!response.ok) {
+                throw new Error("خطای HTTP: " + response.status);
+            }
+
+            const data = await response.json();
+
+            if (!data.success) {
+                throw new Error("دریافت اطلاعات بازار ناموفق بود.");
+            }
+
+            render(data);
+
+        } catch (error) {
+            status.style.color = "#ff465b";
+            status.textContent =
+                "خطا در اتصال به API: " + error.message;
+        }
+    }
+
+    // فعلاً جزئیات نمایشی قبلی باز نشوند.
+    // اتصال جزئیات واقعی نماد در مرحله بعد انجام می‌شود.
+    table.querySelector("tbody").addEventListener("click", function (e) {
+        if (e.target.closest("tr")) {
+            e.stopPropagation();
+            status.textContent =
+                "نماد انتخاب شد؛ اتصال جزئیات واقعی در مرحله بعد انجام می‌شود.";
+        }
+    }, true);
+
+    loadMarket();
+})();
+</script>
+  
 </body></html>
