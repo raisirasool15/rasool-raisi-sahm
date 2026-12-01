@@ -1015,4 +1015,139 @@
  window.addEventListener('resize',drawWires);
 })();
 </script>
+  
+<script>
+(function () {
+  const API = "https://rasool-raisi-sahm-api.raisirasool15.workers.dev";
+  const table = document.getElementById("watchTable");
+  if (!table) return;
+
+  const toolbar = document.querySelector("#watch .watch-toolbar");
+  const status = document.createElement("div");
+
+  status.id = "liveApiStatus";
+  status.style.cssText =
+    "width:100%;padding:7px;margin-top:5px;font:12px Tahoma;color:#ffbd35";
+
+  if (toolbar) toolbar.appendChild(status);
+
+  const fmt = value => {
+    const n = Number(value);
+    return Number.isFinite(n) && n !== 0
+      ? n.toLocaleString("fa-IR")
+      : "—";
+  };
+
+  function render(data) {
+    if (!data || !Array.isArray(data.symbols)) {
+      throw new Error("ساختار پاسخ API معتبر نیست");
+    }
+
+    const rows = data.symbols.map(item => {
+      const m = item.market || {};
+      const c = item.clientType || {};
+
+      const name = m.lva || m.lvc || item.insCode || "—";
+
+      // قیمت‌ها در ریشه نماد هستند، نه فقط داخل market
+      const last = Number(item.pDrCotVal) ||
+                   Number(m.pl) ||
+                   Number(m.pcl) || 0;
+
+      const closing = Number(item.pClosing) ||
+                      Number(m.pcl) || 0;
+
+      const yesterday = Number(item.py) ||
+                        Number(m.py) || 0;
+
+      const volume = Number(item.qTotTran5J) ||
+                     Number(m.qtj) || 0;
+
+      let percent = Number(m.pcpc) || 0;
+
+      if (!percent && yesterday && last) {
+        percent = ((last - yesterday) / yesterday) * 100;
+      }
+
+      // قدرت خریدار فقط با داده معتبر حقیقی و حقوقی
+      let power = 0;
+      if (c.Buy_CountI && c.Sell_CountI &&
+          c.Buy_I_Volume && c.Sell_I_Volume) {
+        const buy = Number(c.Buy_I_Volume) /
+                    Number(c.Buy_CountI);
+        const sell = Number(c.Sell_I_Volume) /
+                     Number(c.Sell_CountI);
+        if (sell > 0) power = buy / sell;
+      }
+
+      return {
+        name,
+        last,
+        closing,
+        percent,
+        volume,
+        power
+      };
+    });
+
+    const tbody = table.querySelector("tbody");
+
+    tbody.innerHTML = rows.map(r => {
+      const cls = r.percent > 0 ? "up" :
+                  r.percent < 0 ? "down" : "";
+
+      const arrow = r.percent > 0 ? "▲ " :
+                    r.percent < 0 ? "▼ " : "";
+
+      return `
+        <tr>
+          <td>${r.name}</td>
+          <td>${fmt(r.last)}</td>
+          <td class="${cls}">
+            ${r.percent ? arrow + r.percent.toLocaleString("fa-IR", {
+              maximumFractionDigits: 2
+            }) + "٪" : "—"}
+          </td>
+          <td>${fmt(r.volume)}</td>
+          <td>${r.power ? r.power.toLocaleString("fa-IR", {
+            maximumFractionDigits: 2
+          }) : "—"}</td>
+        </tr>
+      `;
+    }).join("");
+
+    status.textContent =
+      "اتصال موفق | تعداد نمادها: " +
+      rows.length.toLocaleString("fa-IR") +
+      " | آخرین به‌روزرسانی: " +
+      new Date().toLocaleTimeString("fa-IR");
+
+    status.style.color = "#00d878";
+  }
+
+  async function loadMarket() {
+    try {
+      status.textContent = "در حال دریافت اطلاعات بازار...";
+      const response = await fetch(API + "/tsetmc/market-all", {
+        cache: "no-store"
+      });
+
+      if (!response.ok) {
+        throw new Error("خطای HTTP " + response.status);
+      }
+
+      const data = await response.json();
+      render(data);
+
+    } catch (error) {
+      status.textContent = "خطا در اتصال: " + error.message;
+      status.style.color = "#ff465b";
+    }
+  }
+
+  loadMarket();
+  setInterval(loadMarket, 30000);
+})();
+</script>
+
 </body></html>
