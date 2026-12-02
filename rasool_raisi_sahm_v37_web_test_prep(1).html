@@ -1125,28 +1125,41 @@
     status.style.color = "#00d878";
   }
 
-  async function loadMarket() {
+  let loading = false;
+
+async function loadMarket() {
+    if (loading) return;
+    loading = true;
+
+    status.textContent = "در حال دریافت اطلاعات بازار از API ...";
+
     try {
-      status.textContent = "در حال دریافت اطلاعات بازار...";
-      const response = await fetch(API + "/tsetmc/market-all", {
-        cache: "no-store"
-      });
+        const response = await fetch(API + "/tsetmc/market-all", {
+            method: "GET",
+            cache: "no-store"
+        });
 
-      if (!response.ok) {
-        throw new Error("خطای HTTP " + response.status);
-      }
+        if (!response.ok) {
+            throw new Error("خطای HTTP: " + response.status);
+        }
 
-      const data = await response.json();
-      render(data);
+        const data = await response.json();
 
+        if (!data.success) {
+            throw new Error("دریافت اطلاعات بازار ناموفق بود.");
+        }
+
+        render(data);
     } catch (error) {
-      status.textContent = "خطا در اتصال: " + error.message;
-      status.style.color = "#ff465b";
+        status.style.color = "#ff465b";
+        status.textContent = "خطا در اتصال به API: " + error.message;
+    } finally {
+        loading = false;
     }
-  }
+}
 
   loadMarket();
-  setInterval(loadMarket, 30000);
+  setInterval(loadMarket, 1000);
 })();
 </script>
 
