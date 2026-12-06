@@ -1050,7 +1050,6 @@
       const name = m.lva || m.lvc || item.insCode || "—";
 
       // قیمت‌ها در ریشه نماد هستند، نه فقط داخل market
-      const last = Number(item.pDrCotVal) ||
       const last = Number(m.pDrCotVal || m.pl || 0);
 
 const closing = Number(m.pClosing || m.pcl || 0);
