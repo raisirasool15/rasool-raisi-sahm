@@ -1051,23 +1051,19 @@
 
       // قیمت‌ها در ریشه نماد هستند، نه فقط داخل market
       const last = Number(item.pDrCotVal) ||
-                   Number(m.pl) ||
-                   Number(m.pcl) || 0;
+      const last = Number(m.pDrCotVal || m.pl || 0);
 
-      const closing = Number(item.pClosing) ||
-                      Number(m.pcl) || 0;
+const closing = Number(m.pClosing || m.pcl || 0);
 
-      const yesterday = Number(item.py) ||
-                        Number(m.py) || 0;
+const yesterday = Number(m.py || 0);
 
-      const volume = Number(item.qTotTran5J) ||
-                     Number(m.qtj) || 0;
+const volume = Number(m.qTotTran5J || m.qtj || 0);
 
-      let percent = Number(m.pcpc) || 0;
+let percent = 0;
 
-      if (!percent && yesterday && last) {
-        percent = ((last - yesterday) / yesterday) * 100;
-      }
+if (yesterday > 0 && last > 0) {
+    percent = ((last - yesterday) / yesterday) * 100;
+}
 
       // قدرت خریدار فقط با داده معتبر حقیقی و حقوقی
       let power = 0;
